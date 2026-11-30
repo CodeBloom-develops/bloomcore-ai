@@ -22,7 +22,7 @@ async function call(path,{body,route='',auth=true,raw,timeout=600000}={}){
  const delay=Math.max(0,last+6500-Date.now(),(buckets.get(group)||0)+gap-Date.now());if(delay>0)await sleep(delay);
  last=Date.now();if(group)buckets.set(group,last);
  const headers=auth?{Authorization:'Bearer '+key}:{};if(body)headers['Content-Type']='application/json';if(raw)headers['Content-Type']='audio/wav';
- return fetch(root+path,{headers,method:body||raw?'POST':'GET',body:raw|| (body?JSON.stringify(body):undefined),signal:AbortSignal.timeout(timeout),redirect:'error'});
+ return fetch(new URL(path,root),{headers,method:body||raw?'POST':'GET',body:raw|| (body?JSON.stringify(body):undefined),signal:AbortSignal.timeout(timeout),redirect:'error'});
 }
 function requireOk(condition,message){if(!condition)throw Error(message)}
 async function json(r){const d=await r.json();requireOk(r.ok,`HTTP ${r.status}: ${d.error?.message||'request failed'}`);return d;}
