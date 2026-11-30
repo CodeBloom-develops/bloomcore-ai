@@ -1,0 +1,28 @@
+import {createServer} from 'node:http';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
+import {Monitor} from '../services/engine.ts';
+import {spawn} from 'node:child_process';
+import {mkdtemp,writeFile,rm,readFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
+import {tmpdir,homedir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {Failure} from '../models/types.ts';
+import type {Provider,Env} from '../models/types.ts';
+import {providers,providerTimeout} from '../services/providers.ts';
+import {persistentQuota} from '../services/persistent-quota.ts';
+import {localKeyManager} from '../services/key-manager.ts';
+import {handle} from '../controllers/api.ts';
+const env=process.env as Env;
+const root=join(homedir(),'CodeBloom-AI-Resources');
+const fallback=join(root,'whisper-env',process.platform==='win32'?'Scripts':'bin',process.platform==='win32'?'python.exe':'python');
+const py=env.WHISPER_PYTHON?.trim()||fallback;
+const script=(name:string)=>fileURLToPath(new URL('../../scripts/'+name,import.meta.url));
+function child(command:string,args:string[],ms:number,extra:Record<string,string>={}){return new Promise<string>((resolve,reject)=>{const p=spawn(command,args,{shell:false,windowsHide:true,timeout:ms,env:{...process.env,HF_HUB_OFFLINE:'1',PYTHONUTF8:'1',...extra}});let out='',err='';p.stdout.on('data',x=>{out+=x;if(out.length>200000)p.kill()});p.stderr.on('data',x=>{err=(err+x).slice(-4000)});p.on('error',()=>reject(Error('Executable unavailable')));p.on('close',(code,signal)=>{if(code===0)return resolve(out);const hint=signal?'Process timed out or stopped':/ModuleNotFoundError/.test(err)?'Python package missing':/LocalEntryNotFound|not found in the cached|Unable to open file|model.bin/i.test(err)?'Model cache missing or incomplete':/DLL load failed/i.test(err)?'Native Python dependency failed':'Local subprocess failed';reject(Error(hint))})})}
+let transcribing=false;
+const whisper:Provider={id:'faster-whisper',mode:'local',tasks:['transcribe'],ready:()=>existsSync(py),run:async(_,i)=>{if(transcribing)throw new Failure(429,'Local transcription busy',true);transcribing=true;let dir:string|undefined;try{dir=await mkdtemp(join(tmpdir(),'bloomcore-'));const ext=i.audio!.type==='audio/wav'?'wav':i.audio!.type==='audio/mpeg'?'mp3':'webm';const file=join(dir,'recording.'+ext);await writeFile(file,new Uint8Array(await i.audio!.arrayBuffer()));const orders={fast:['tiny','base','small'],balanced:['base','small','tiny'],advanced:['small','base','tiny']};let reason='No cached model';for(const model of orders[i.profile||'fast']){try{const result=await child(py,[script('transcribe.py'),model,file],providerTimeout(env,'faster-whisper'));const d=JSON.parse(result);if(typeof d.text!=='string'||!d.text.trim())throw Error('No speech detected');return {text:d.text,model:'faster-whisper:'+model}}catch(e){reason=e instanceof Error?e.message:'Transcription failed';}}throw new Failure(503,'Whisper: '+reason,true)}finally{if(dir)await rm(dir,{recursive:true,force:true}).catch(()=>{});transcribing=false}}};
+const tts:Provider={id:'windows-tts',mode:'local',tasks:['speech'],ready:()=>process.platform==='win32'&&env.ENABLE_LOCAL_TTS!=='false',run:async(_,i)=>{const dir=await mkdtemp(join(tmpdir(),'bloomcore-tts-'));try{const input=join(dir,'input.txt'),output=join(dir,'output.wav');await writeFile(input,i.text!,'utf8');await child('powershell.exe',['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; try { $s.SetOutputToWaveFile($env:BLOOM_TTS_OUT); $s.Speak([IO.File]::ReadAllText($env:BLOOM_TTS_IN)) } finally { $s.Dispose() }"],providerTimeout(env,'windows-tts'),{BLOOM_TTS_IN:input,BLOOM_TTS_OUT:output});const audio=await readFile(output);if(audio.length<45||audio.toString('ascii',0,4)!=='RIFF')throw Error('No WAV output');return {audio:Uint8Array.from(audio).buffer,mime:'audio/wav',model:'windows-tts'}}catch{throw new Failure(503,'Windows speech synthesis unavailable; check installed voice and PowerShell policy',true)}finally{await rm(dir,{recursive:true,force:true}).catch(()=>{})}}};
+const list=providers(env,true,whisper);if(tts.ready()&&!(env.DISABLED_ROUTES||'').split(',').map(s=>s.trim()).includes(tts.id))list.push(tts);
+const limit=persistentQuota(),monitor=new Monitor(),keys=localKeyManager(env);const port=Number(env.PORT||8017);
+const server=createServer(async(req,res)=>{try{const method=req.method||'GET';const request=new Request('http://127.0.0.1:'+port+(req.url||'/'),{method,headers:Object.fromEntries(Object.entries(req.headers).filter(([,v])=>typeof v==='string')) as Record<string,string>,...(['GET','HEAD'].includes(method)?{}:{body:Readable.toWeb(req) as any,duplex:'half'} as any)});const r=await handle(request,env,list,limit,true,monitor,keys);res.writeHead(r.status,Object.fromEntries(r.headers));if(r.body)await pipeline(Readable.fromWeb(r.body as any),res);else res.end();}catch{if(!res.headersSent){res.writeHead(500);res.end('Internal error')}else res.destroy()}});server.on('error',(e:any)=>{console.error(e.code==='EADDRINUSE'?'Port '+port+' already in use. Stop the original BloomCore instance.':'Server could not start');process.exitCode=1});server.listen(port,'127.0.0.1',()=>console.log('BloomCore AI listening on http://127.0.0.1:'+port));

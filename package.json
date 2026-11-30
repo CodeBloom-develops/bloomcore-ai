@@ -1,0 +1,25 @@
+{
+  "name": "bloomcore-ai",
+  "version": "0.3.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "start": "node --env-file=.env --experimental-strip-types src/adapters/node.ts",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "deploy": "npx wrangler deploy",
+    "dev:cloud": "npx wrangler dev --port 8017",
+    "setup": "node scripts/setup.mjs",
+    "prepare:cloud": "node scripts/prepare-cloud.mjs",
+    "verify": "node scripts/bloomcore-verify.mjs",
+    "diagnose": "node scripts/diagnose.mjs",
+    "services": "node scripts/services.mjs",
+    "key:create": "node scripts/app-key.mjs",
+    "audit:release": "node scripts/audit-release.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.169.1"
+  }
+}

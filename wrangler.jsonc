@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bloomcore-ai",
+  "main": "src/adapters/worker.ts",
+  "compatibility_date": "2026-11-20",
+  "durable_objects": { "bindings": [{"name":"QUOTA","class_name":"Quota"}] },
+  "migrations": [{"tag":"v1","new_sqlite_classes":["Quota"]}],
+  "observability": {"enabled":false}
+}
