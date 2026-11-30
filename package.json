@@ -1,6 +1,6 @@
 {
   "name": "bloomcore-ai",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -19,9 +19,12 @@
     "key:create": "node --experimental-strip-types scripts/app-key.mjs",
     "audit:release": "node scripts/audit-release.mjs",
     "verify:keys": "node scripts/verify-keys.mjs",
+    "console:password": "node scripts/console-password.mjs",
+    "verify:console": "node scripts/verify-console.mjs",
     "registry": "node --experimental-strip-types scripts/registry-transfer.mjs"
   },
   "devDependencies": {
     "wrangler": "4.169.1"
-  }
+  },
+  "license": "MIT"
 }

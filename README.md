@@ -2,7 +2,15 @@
 
 **CodeBloom Studio · v0.4.1 · self-hosted developer preview**
 
-A free-first, reusable AI gateway with local and cloud inference, automatic fallbacks, chat, translation, transcription, speech and scoped application API keys. This project is designed for independent self-hosting. The maintainer does **not** provide a shared hosted API, public account registration, free provider credentials, or unlimited inference. Every operator supplies their own credentials, hosts their own copy and pays any costs they choose to incur. Source licence pending maintainer review; redistribution rights must be established before public release.
+A free-first, reusable AI gateway with local and cloud inference, automatic fallbacks, chat, translation, transcription, speech and scoped application API keys. This project is designed for independent self-hosting. The maintainer does **not** provide a shared hosted API, public account registration, free provider credentials, or unlimited inference. Every operator supplies their own credentials, hosts their own copy and pays any costs they choose to incur. The original BloomCore AI source code and documentation are offered under the [MIT License](LICENSE), subject to third-party rights and terms.
+
+## Purpose and intended users
+
+BloomCore AI helps developers add AI capabilities to their applications without implementing a separate integration for every model or provider. It provides a reusable backend API that centralises routing, scoped application credentials, processing preferences, timeouts, fallbacks and basic provider health observations. The aim is to reduce duplicated integration work, make provider changes easier and support free-first development without promising unlimited free inference.
+
+It is intended for independent developers, students, small teams and self-hosting enthusiasts building websites, PWAs, desktop tools, mobile apps and backend services. Examples include interview coaching, translation tools, study assistants and voice utilities. The private console is for operators to configure and test the gateway; it is not a public AI chat service. Each operator supplies their own credentials and infrastructure. Local and hosted applications can use the same API contract, but local-only services cannot run inside the Cloudflare Worker and a move to Oracle requires separate deployment and verification.
+
+The project is a developer preview. Reliability and security take priority over decorative branding. See [release status and roadmap](#release-status-and-roadmap) for tested capabilities and known limitations.
 
 ## What BloomCore is (and is not)
 
@@ -23,6 +31,9 @@ flowchart TD
 Use local processing when data must stay on your own machine or server. Cloud mode sends content to third parties; running the gateway on Cloudflare is not the same as running the model privately on your PC. BloomBase (database infrastructure) and BloomStack (reusable app foundation) are separate planned projects, not prerequisites or bundled services.
 
 ## Contents
+
+- [Purpose and intended users](#purpose-and-intended-users)
+- [What BloomCore is (and is not)](#what-bloomcore-is-and-is-not)
 
 1. [Choose your environment](#choose-your-environment)
 2. [Install on your computer](#install-on-your-computer)
@@ -365,7 +376,7 @@ The checked source enforces 4 requests/minute and 50/day per scoped application 
 
 - Keep `.env`, `.runtime`, `.cloud-secrets.json`, backup files, model caches, private SSH keys and logs out of Git. Use a password manager. Never publish the maintainer's endpoint in documentation or distribute credentials.
 - Local Node registry is hash-only in `.env`; Cloudflare persists hashes in its existing Durable Object. Export using `npm run registry -- export` with `BLOOM_VERIFY_URL` set to the trusted origin. Import into a stopped clean Node target with `npm run registry -- import-local --server-stopped`. Review [migration instructions](docs/KEY-MANAGER.md); never publish registry backups. Provider secrets and administrator credentials require separate secure provisioning. Quota history is not portable; coordinate cutover.
-- Before committing: `git status --short --ignored`, explicitly stage intended source, `npm run audit:release`, review `git diff --cached` locally. The scan is limited; review full history and commit author metadata before changing repo visibility. Rotate any exposed credentials. Add a code licence only after maintainer approval and review dependency/model terms. Public source does not mean public production access. Keep pull requests reviewed and deployment manual.
+- Before committing: `git status --short --ignored`, explicitly stage intended source, `npm run audit:release`, review `git diff --cached` locally. The scan is limited; review full history and commit author metadata before changing repo visibility. Rotate any exposed credentials. Preserve the MIT copyright and licence notice; review dependency/model terms before redistribution. Public source does not mean public production access. Keep pull requests reviewed and deployment manual.
 - Existing v0.4.0 users: follow [upgrade guide](docs/UPGRADE-041.md). Do not recreate Worker/storage or reseed the hosted registry. Keep your current URL and app keys. Changes to hosting/DNS require independent verification. No guarantee of zero costs, uptime, production security or model correctness.
 
 
@@ -376,7 +387,7 @@ The checked source enforces 4 requests/minute and 50/day per scoped application 
 | Priority | Future work | Status |
 |---|---|---|
 | Before relying on cloud defaults | Diagnose remaining 403/429 and streaming failures; test fallback with current provider credentials; validate cloud translation quality | Open |
-| Before public source publication | Review history and secrets, rotate exposed credentials, choose a licence, review model/provider terms and private identity metadata | Open |
+| Before public source publication | Review history and secrets, rotate exposed credentials, confirm rights to license original contributions, review model/provider terms and private identity metadata | Open |
 | Before production use | Independent security review, abuse/load tests, private backup and restore drill, app-specific end-user auth and privacy checks | Open |
 | When needed | Oracle VM deployment, registry transfer and rollback rehearsal | Planned |
 | When useful | Structured redacted logs, durable metrics, configurable limits, global request deadlines, stronger provider diagnostics | Planned, not implemented |
@@ -386,4 +397,12 @@ No official logo, elaborate UI or full logging stack is necessary for this miles
 
 ## Contributing and licensing
 
-The source repository may become publicly readable once approved, but no shared hosted service or public registration will be offered. Use your own installation. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). For changes, work on a branch or fork once available, run `npm test`, explain the change and tests in a pull request, and use synthetic test data. Never include private provider credentials or live endpoint details. Do not run unreviewed contributor code with production secrets. Security issues should be reported privately, not in a public issue. A public repository without an approved licence is not automatically open source or permission to redistribute; the maintainer must choose and add a licence before offering reuse. Third-party components, hosted providers and model weights retain their respective terms.
+The source repository may become publicly readable once approved, but no shared hosted service or public registration will be offered. Use your own installation. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). For changes, work on a branch or fork once available, run `npm test`, explain the change and tests in a pull request, and use synthetic test data. Never include private provider credentials or live endpoint details. Do not run unreviewed contributor code with production secrets. Security issues should be reported privately, not in a public issue.
+
+### License
+
+BloomCore AI's original source code and documentation are licensed under the [MIT License](LICENSE), copyright (c) 2026 CodeBloom Studio. You may use, modify, distribute and commercialise the covered materials, subject to the licence's copyright and permission notice requirement. Contributions are welcome but not mandatory. The software is supplied without warranty; the maintainer does not provide a shared hosted API or guaranteed support.
+
+The MIT licence does not grant access to any private hosted BloomCore AI installation, credentials, accounts, quotas or data. It does not license third-party dependencies, model weights or hosted services under MIT; their original terms continue to apply. No permission to imply endorsement by CodeBloom Studio or to use its branding as your own is granted by this notice. Operators remain responsible for complying with applicable provider terms, privacy obligations and third-party licences.
+
+Keep `private: true` in `package.json` to prevent accidental npm publication; this setting is independent of the source licence and GitHub repository visibility.
