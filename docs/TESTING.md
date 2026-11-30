@@ -1,3 +1,7 @@
+# v0.4.0 verification
+
+Run `npm test` (47 automated checks). `npm run verify:keys` runs 12 HTTP checks without provider inference, using a disposable key and cleaning it up. For hosted verification set BLOOM_VERIFY_URL to the exact trusted HTTPS origin. If cleanup fails, revoke the printed test application ID manually. Tests cover a simulated transactional Durable Object, not real Cloudflare storage. Test live create/list/rotate/revoke; create a separate temporary key, redeploy the same Worker, confirm the key still works, then revoke. Wait for quota reset if necessary; never delete quota records to bypass limits. Review costs in each provider dashboard. Run `npm run verify -- local`, `npm run verify -- cloud --confirm-free`, and `npm run verify -- optional --confirm-free` independently. Optional disabled routes are skipped, not passed. Inspect audio and translation quality separately.
+
 # Verification checklist
 
 1. `npm test` must pass. Start engine, `curl http://127.0.0.1:8017/health` must return OK. An unauthenticated `/v1/models` must return 401.

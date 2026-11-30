@@ -1,3 +1,11 @@
+# 0.4.0 — hosted key management preview
+
+- Hosted administrator key creation/list/rotation/revocation using existing Durable Object. One-time legacy seed; hash-only migration export and local import.
+- Restore missing shared model types and correct root model cache ignore pattern.
+- Independent cloud audio opt-ins, 200-character cloud speech cap, WAV validation.
+- Preserve existing routes, API contracts, provider secrets, quotas and Worker identity. New tests and non-inference live key verifier.
+- Pending: live Worker regression and persistence, optional audio eligibility and live audio quality, comprehensive security/licence review before public release.
+
 # 0.3.1
 
 - Local administrator-only application key manager with one-time secret delivery, permissions, listing and immediate revocation.

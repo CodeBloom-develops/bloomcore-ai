@@ -3,7 +3,7 @@ import type {Env,Provider,Limit,Input,Task} from '../models/types.ts';
 import {runEngine,streamEngine,Monitor} from '../services/engine.ts';
 import {providerTimeout} from '../services/providers.ts';
 import {authenticate} from '../services/access.ts';
-import type {KeyManager} from '../services/key-manager.ts';
+import type {KeyManager} from '../models/key-registry.ts';
 import {dashboard} from '../views/dashboard.ts';
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers});
@@ -13,15 +13,17 @@ const language=(v:unknown)=>typeof v==='string'&&/^[a-z]{2,3}(-[A-Za-z]{2,8})?$/
 export async function handle(r:Request,e:Env,list:Provider[],limit:Limit,local:boolean,monitor=new Monitor(),keys?:KeyManager){try{
  const path=new URL(r.url).pathname;
  if(r.method==='GET'&&path==='/')return new Response(dashboard,{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
- if(r.method==='GET'&&path==='/health')return reply({status:'ok',version:'0.3.1',runtime:local?'node':'worker'});
- const access=await authenticate(r.headers.get('Authorization')||'',e);
+ if(r.method==='GET'&&path==='/health')return reply({status:'ok',version:'0.4.0',runtime:local?'node':'worker'});
+ const access=await authenticate(r.headers.get('Authorization')||'',e,keys?.lookup);
  if(path==='/v1/admin/keys'||path.startsWith('/v1/admin/keys/')){
   if(!access.admin)throw new Failure(403,'Administrator key required');
-  if(!local||!keys)throw new Failure(501,'Key management is available only on the local Node.js console');
+  if(!keys||(!local&&!keys.lookup))throw new Failure(501,'Key management is unavailable on this host');
   if(!await limit('admin:key-management',20,200))throw new Failure(429,'Key management request limit reached');
-  if(r.method==='GET'&&path==='/v1/admin/keys')return reply({data:keys.list()});
-  if(r.method==='POST'&&path==='/v1/admin/keys'){if(!r.headers.get('Content-Type')?.startsWith('application/json'))bad('Use application/json');let b:unknown;try{b=JSON.parse(new TextDecoder().decode(await readBounded(r,4096)))}catch(err){if(err instanceof Failure)throw err;bad('Invalid JSON')};return reply(keys.create(b),201)}
-  if(r.method==='DELETE'&&path.startsWith('/v1/admin/keys/')){keys.revoke(path.slice('/v1/admin/keys/'.length));return reply({revoked:true})}
+  if(r.method==='GET'&&path==='/v1/admin/keys')return reply({data:await keys.list()});
+  if(r.method==='POST'&&path==='/v1/admin/keys'){if(!r.headers.get('Content-Type')?.startsWith('application/json'))bad('Use application/json');let b:unknown;try{b=JSON.parse(new TextDecoder().decode(await readBounded(r,4096)))}catch(err){if(err instanceof Failure)throw err;bad('Invalid JSON')};return reply(await keys.create(b),201)}
+  if(r.method==='GET'&&path==='/v1/admin/keys/backup')return reply({format:'bloomcore-key-registry-v1',data:await keys.backup()});
+  if(r.method==='POST'&&/^\/v1\/admin\/keys\/[a-z0-9_-]{1,40}\/rotate$/.test(path))return reply(await keys.rotate(path.split('/')[4]),201);
+  if(r.method==='DELETE'&&path.startsWith('/v1/admin/keys/')){await keys.revoke(path.slice('/v1/admin/keys/'.length));return reply({revoked:true})}
   throw new Failure(405,'Method not allowed');
  }
  if(!access.admin&&!await limit('app:'+access.id,4,50))throw new Failure(429,'Application request limit reached');
@@ -41,7 +43,7 @@ export async function handle(r:Request,e:Env,list:Provider[],limit:Limit,local:b
  const maxTokens=b.max_tokens??256;if(!Number.isInteger(maxTokens)||maxTokens<16||maxTokens>512)bad('max_tokens must be 16–512');
  const i:Input={mode,maxTokens,audio,profile,route};
  if(task==='chat'){if(!Array.isArray(b.messages)||!b.messages.length||b.messages.length>16||b.messages.some((m:any)=>!m||!['system','user','assistant'].includes(m.role)||typeof m.content!=='string'||!m.content.trim())||b.messages.reduce((n:number,m:any)=>n+m.content.length,0)>8000)bad('Provide 1–16 messages, maximum 8000 characters total');i.messages=b.messages.map((m:any)=>({role:m.role,content:m.content}));}
- if(task==='translate'||task==='speech'){if(typeof b.text!=='string'||!b.text.trim()||b.text.length>(task==='translate'?1200:500))bad('Invalid text length');i.text=b.text;}
+ if(task==='translate'||task==='speech'){if(typeof b.text!=='string'||!b.text.trim()||b.text.length>(task==='translate'?1200:mode==='cloud'?200:500))bad('Invalid text length');i.text=b.text;}
  if(task==='translate'){if(!language(b.source)||!language(b.target))bad('Use explicit source and target language codes');i.source=b.source;i.target=b.target;}
  if(b.stream){const iter=streamEngine(list,limit,i,monitor);const enc=new TextEncoder();const body=new ReadableStream<Uint8Array>({async pull(c){try{const n=await iter.next();if(n.done){c.close();return}c.enqueue(enc.encode('data: '+JSON.stringify(n.value)+'\n\n'));}catch(err){const f=err instanceof Failure?err:new Failure(500,'Stream failed');c.enqueue(enc.encode('data: '+JSON.stringify({type:'error',status:f.status,message:f.message})+'\n\n'));c.close();}},async cancel(){await iter.return(undefined)}});return new Response(body,{headers:{...headers,'Content-Type':'text/event-stream; charset=utf-8','X-Accel-Buffering':'no'}});}
  const result=await runEngine(list,limit,task,i,monitor);

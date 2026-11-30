@@ -1,6 +1,6 @@
 # BloomCore AI
 
-**CodeBloom Studio · 0.3.1 · private development preview**
+**CodeBloom Studio · 0.4.0 · private development preview**
 
 Free-first, self-hostable AI gateway. One server API for compatible cloud and local models. Not unlimited free AI, not a public hosted API, and not yet a stable release. Source licence pending review; do not redistribute until approved.
 
@@ -16,7 +16,7 @@ npm run setup && npm test && npm start
 
 ## Cloud mode
 
-Confirm Gemini, Groq, Cloudflare accounts remain on free plans without paid billing; OpenRouter key has a $0 limit and routes only to `openrouter/free`. Review all account quotas and data-use terms. In `.env`, set CLOUD_FREE_CONFIRMED=true only once verified. This flag is an operator assertion, not a billing verification API. Restart npm start. Select Cloud in dashboard, and send only non-sensitive test inputs. ENABLE_CLOUD_TRANSLATION=true enables the untested dedicated Cloudflare M2M100 route; ENABLE_CLOUD_AUDIO=true enables untested Groq audio routes after verifying free eligibility. Leave these false until ready to test. Providers can change pricing; quotas are conservative request counts, not exact token/Neuron/spend meters. Disable immediately if free status changes. No automatic local-to-cloud transfer. No paid model names accepted from clients.
+Confirm Gemini, Groq, Cloudflare accounts remain on free plans without paid billing; OpenRouter key has a $0 limit and routes only to `openrouter/free`. Review all account quotas and data-use terms. In `.env`, set CLOUD_FREE_CONFIRMED=true only once verified. This flag is an operator assertion, not a billing verification API. Restart npm start. Select Cloud in dashboard, and send only non-sensitive test inputs. ENABLE_CLOUD_TRANSLATION=true enables the untested dedicated Cloudflare M2M100 route; ENABLE_CLOUD_TRANSCRIPTION=true enables Groq Whisper; ENABLE_CLOUD_TTS=true enables Groq English speech, independently, after verifying free eligibility. The old ENABLE_CLOUD_AUDIO is used only if the new individual flag is unset. Leave these false until ready to test. Providers can change pricing; quotas are conservative request counts, not exact token/Neuron/spend meters. Disable immediately if free status changes. No automatic local-to-cloud transfer. No paid model names accepted from clients.
 
 ## Cloudflare deployment (private API, public network address)
 
@@ -46,7 +46,7 @@ All `/v1/*` endpoints require `Authorization: Bearer ENGINE_API_KEY`. No CORS is
 | POST | /v1/audio/transcriptions?mode=local | Raw WAV, MP3 or WebM (5 MiB maximum) |
 | POST | /v1/audio/speech | JSON: text, mode=local or cloud; returns WAV |
 
-Chat uses an OpenAI-like response shape, not full OpenAI protocol compatibility. Native chat streaming is implemented for Ollama, Gemini, Groq, OpenRouter and Cloudflare-compatible chat endpoints; live Cloudflare streaming remains unverified. It uses BloomCore-specific SSE events, not OpenAI streaming compatibility. Tools, multipart OpenAI audio, embeddings, image and live voice APIs are not supported. Translation limit 1200 characters per request; no guaranteed literary continuity or document processing. Speech synthesis uses the installed Windows voice locally or Groq English in cloud mode. Transcription does not assess pronunciation. See [integration examples](examples/server.mjs).
+Chat uses an OpenAI-like response shape, not full OpenAI protocol compatibility. Native chat streaming is implemented for Ollama, Gemini, Groq, OpenRouter and Cloudflare-compatible chat endpoints; live Cloudflare streaming needs fresh verification after upgrading. It uses BloomCore-specific SSE events, not OpenAI streaming compatibility. Tools, multipart OpenAI audio, embeddings, image and live voice APIs are not supported. Translation limit 1200 characters per request; no guaranteed literary continuity or document processing. Speech synthesis uses the installed Windows voice locally or Groq English in cloud mode. Transcription does not assess pronunciation. See [integration examples](examples/server.mjs).
 
 ## Architecture (MVC + service layer)
 
@@ -57,7 +57,7 @@ Chat uses an OpenAI-like response shape, not full OpenAI protocol compatibility.
 - `src/adapters/`: Node HTTP and Cloudflare Worker entry points.
 - `scripts/`: private configuration import and local transcription.
 
-The Node adapter uses built-in HTTP rather than Fastify in this preview because dependencies could not be fetched during development. The core uses standard Fetch APIs so Fastify can be introduced later without replacing provider logic. Node runs TypeScript via native type stripping. Full TypeScript static checking is not configured yet. Local provider URLs are fixed loopback addresses. The Worker uses a SQLite Durable Object for shared request counters; local counters persist in SQLite. Fallback on timeout, rate limit, service unavailable and model not found only, plus a task-specific unsupported-language condition. Safety refusals and invalid requests stop. Up to six attempts; no silent paid model fallback. Translation routes use dedicated translation first when enabled. Local Qwen 3B is included for development; review its model licence before commercial use. See docs/PROVIDERS.md.
+The Node adapter uses built-in HTTP rather than Fastify in this preview because dependencies could not be fetched during development. The core uses standard Fetch APIs so Fastify can be introduced later without replacing provider logic. Node runs TypeScript via native type stripping. Full TypeScript static checking is not configured yet. Local provider URLs are fixed loopback addresses. The Worker uses its existing SQLite Durable Object for shared request counters and persistent application key hashes; local counters persist in SQLite. Fallback on timeout, rate limit, service unavailable and model not found only, plus a task-specific unsupported-language condition. Safety refusals and invalid requests stop. Up to six attempts; no silent paid model fallback. Translation routes use dedicated translation first when enabled. Local Qwen 3B is included for development; review its model licence before commercial use. See docs/PROVIDERS.md.
 
 ## GitHub private repository
 
@@ -83,7 +83,7 @@ Replace the repository URL with the actual private repository URL. If `origin` a
 
 ## Tests and status
 
-`npm test` runs mocked routing, quota, security and request validation tests. These are not live provider tests. The separate local HTTP smoke test was exercised in the build environment with fake credentials. Real provider inference, Cloudflare deployment/DO limits, audio, translation, and model speed remain to be tested on the target environment. See docs/TESTING.md. No guarantees of zero cost, production readiness or model correctness.
+`npm test` runs mocked routing, quota, security and request validation tests. These are not live provider tests. The separate local HTTP smoke test was exercised in the build environment with fake credentials. The maintainer verified v0.3.1 on Windows and deployed Cloudflare chat; v0.4.0 requires fresh live verification. Automated tests use simulated Durable Object storage, not the live Cloudflare runtime. See docs/TESTING.md. No guarantees of zero cost, production readiness or model correctness.
 
 ## Future Oracle migration
 
@@ -101,12 +101,12 @@ The core is portable. Host the Node adapter with a reverse proxy, HTTPS, product
 - Optional timeout settings in `.env.example`, milliseconds; 1,000–600,000 for HTTP. Defaults: local 1.5B 30s, 3B 60s, 7B 120s, LibreTranslate 60s, cloud text 25s, Groq transcription 180s. Local Whisper timeout is per child/model. Each fallback has its own timeout; there is no single overall request deadline.
 - JSON responses include `latency_ms` for total engine time, including fallbacks; audio responses include `X-Bloom-Latency-Ms`.
 
-The three local Qwen models were benchmarked on the maintainer's laptop. The Qwen 3B route is enabled for development; model-specific licence terms apply. No new external provider or paid service is enabled. Streaming protocols and Cloudflare deployment still need live verification.
+The three local Qwen models were benchmarked on the maintainer's laptop. The Qwen 3B route is enabled for development; model-specific licence terms apply. No new external provider or paid service is enabled. Streaming protocols and Cloudflare deployment need regression verification for this version.
 
 
 ## v0.3 consolidated release candidate
 See [release checklist](docs/RELEASE.md) for setup, test order, scoped keys, security review and deployment. No provider credentials or model weights are distributed. This is not a certified production release.
 
-## Application key management (v0.3.1)
+## Application key management (v0.4.0)
 
-Use the local console’s **Get API key for an app** button. See [Key manager](docs/KEY-MANAGER.md) for permissions, revocation, and cloud deployment limitations.
+Use **Get API key for an app** on either the local or deployed console. See [Key manager](docs/KEY-MANAGER.md) for permissions, rotation, revocation, backups and migration. The local and hosted registries are independent after one-time seeding. Use an app-scoped key in each application backend. For an existing installation, follow [v0.4 upgrade instructions](docs/UPGRADE-040.md), not the fresh setup above.

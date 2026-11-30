@@ -14,8 +14,8 @@ node_modules/
 __pycache__/
 .venv/
 whisper-env/
-models/
-backups/
+/models/
+/backups/
 coverage/
 dist/
 .cloud-secrets.json

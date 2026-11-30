@@ -1,28 +1,36 @@
-# Application API key manager (0.3.1)
+# Application API key manager (0.4.0)
 
-Start BloomCore on the local Node.js server. Open http://127.0.0.1:8017, enter your master engine key, and use **Application API keys**. The key manager is not exposed on the Cloudflare Worker. Do not expose the local admin server to the internet.
+Use the local console at http://127.0.0.1:8017 or your deployed HTTPS console. Enter the administrator ENGINE_API_KEY privately. Anyone can view the console HTML, but all management operations require the administrator key server-side. App keys cannot administer or access provider health. Never share admin/provider/app secrets in public source, mobile apps, browser JS, or screenshots.
 
-Choose a unique lowercase application ID (1–40 letters, digits, underscores or hyphens, excluding `admin`), select permitted tasks and processing modes, and click **Get API key for an app**. Examples: `intervia`, `novel-translator`, `voice_note_taker`. Spaces, uppercase letters and other punctuation are invalid. The new key is masked initially; use **Show key** / **Hide key** and **Copy API key**. If clipboard access is unavailable, the console selects the revealed key so you can press Ctrl+C. The registry refreshes automatically after creation. Clearing the displayed key does not revoke it. Copy the new key before clearing it. It is not recoverable from BloomCore. No restart is required for GUI changes. Choose **Manage existing keys** to list IDs and permissions, or revoke an existing key. Revocation applies to subsequent requests; it does not interrupt an already-running response. To rotate, revoke and generate a new key with the same ID. Existing v0.3.0 keys remain valid. A maximum of 50 keys is supported. Each app uses the existing 4 requests/minute, 50/day quota as well as the gateway limits. Cloud permission is not permission to spend money and does not enable optional providers.
+Enter a unique application ID of 1–40 lowercase letters, digits, hyphens or underscores; `admin` is reserved. Choose permissions (chat, translation, transcription, speech), and mode. Hosted new keys are cloud-only; local Node allows local, cloud, or both. Click **Get API key for an app**. Show, hide or copy the secret immediately; clearing it does not revoke it. Secret cannot be retrieved again. Click **Manage existing keys** to list IDs and permissions, rotate (old key becomes invalid immediately, same ID and quota), or revoke. In-flight requests are not interrupted. Max 50 keys per installation. The quota is 4 requests/minute and 50/day per app, plus gateway/provider limits, fixed by the current policy; rotation does not reset counters. The counters count API requests, not tokens or money.
 
-The registry is stored as SHA-256 hashes in APP_KEYS_JSON in your private `.env`, with atomic replacement of the file. Protect `.env` with normal OS permissions; the file also contains your provider secrets. Do not share or commit it. Do not edit `.env` or run the older CLI key generator concurrently with the running server; stop the server first, make CLI changes, and restart. Existing CLI changes require restart. GUI changes do not automatically sync to other installations. For a deployed Worker, publish the updated APP_KEYS_JSON using a trusted administrator's Wrangler secret workflow (see RELEASE.md); revocations do not propagate until you update that secret. Prefer separate local and cloud registries/keys. Do not expose the master engine or application key in client JavaScript, a mobile bundle, public source or screenshots. Use an application backend and user authentication.
+Local registry uses SHA-256 hashes in private `.env` (atomic replace); Worker registry uses the existing installation SQLite Durable Object. The initial deployment imports the legacy APP_KEYS_JSON once when a registry operation succeeds. Subsequent changes to APP_KEYS_JSON do NOT overwrite hosted keys. Local/hosted keys created after this import are independent; a local-only legacy key does not gain cloud permissions. A successful create/rotate/revoke needs no redeploy. A redeploy using the same Worker name, QUOTA binding, class and object ID preserves registry and quota state. Never delete the Durable Object namespace. Backup before downgrade; v0.3.1 does not recognize keys newly generated online and could accept revoked legacy keys from its old seed. Disable traffic before rolling back and reconcile the old secret registry first.
 
-Backend environment example (replace placeholders locally):
+## Integration
+Backend environment (replace placeholders):
 
 ```dotenv
-BLOOMCORE_BASE_URL=http://127.0.0.1:8017
+BLOOMCORE_BASE_URL=https://your-worker.workers.dev
 BLOOMCORE_API_KEY=your-generated-app-key
 ```
 
 ```js
 const response = await fetch(process.env.BLOOMCORE_BASE_URL + '/v1/chat/completions', {
-  method: 'POST',
-  headers: { Authorization: 'Bearer ' + process.env.BLOOMCORE_API_KEY, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ model: 'bloomcore', mode: 'local', profile: 'fast', messages: [{role:'user', content:'Hello'}] })
+  method:'POST', headers:{Authorization:'Bearer '+process.env.BLOOMCORE_API_KEY,'Content-Type':'application/json'},
+  body:JSON.stringify({model:'bloomcore', mode:'cloud', profile:'fast',messages:[{role:'user',content:'Hello'}]})
 });
-if (!response.ok) throw new Error('BloomCore HTTP ' + response.status);
-const data = await response.json();
+if (!response.ok) throw new Error('BloomCore HTTP '+response.status);
+const result = await response.json();
 ```
 
-Local HTTP API: GET /v1/admin/keys, POST /v1/admin/keys (JSON `{id,tasks,modes}`), DELETE /v1/admin/keys/:id. Master key only. Creation returns the secret once, listings omit even the hash. An application key has no administration access. The UI is served by the existing console and uses no external scripts.
+Use local base URL and mode `local` for private offline work. Cloud consent must be handled by the app. Enforce end-user auth and per-user rate limits in the app backend; do not proxy arbitrary requests publicly.
 
-Known remaining work: Faster Whisper actual transcription failure on Windows, optional cloud audio, deployment and Git audit. This update does not change speech providers or claim production readiness.
+## Admin endpoints
+- GET /v1/admin/keys — public metadata only
+- POST /v1/admin/keys — JSON `{id,tasks,modes}`, secret once
+- POST /v1/admin/keys/:id/rotate — secret once
+- DELETE /v1/admin/keys/:id — revoke
+- GET /v1/admin/keys/backup — sensitive hash-only migration export; admin only, never cache or publish
+
+## Portable migration
+Set BLOOM_VERIFY_URL to the exact trusted hosted origin, run `npm run registry -- export`. The file `.runtime/registry-backup.json` is private and not overwritten if it exists. Transfer securely to the future Node server. Stop that server, ensure a private `.env` exists, place file at the same path and run `npm run registry -- import-local --server-stopped`. Identical entries are allowed; conflicts or invalid data fail before writing. Existing application secrets still work, subject to unchanged permissions; provider keys and admin key need separate provisioning. The import is a merge, not a sync or revocation replay; use a clean registry for a full migration, verify no stale revoked keys, and cut traffic over only after testing. Quota history is not imported; do not run both installations against the same provider account during cutover without coordinating limits. HTTPS reverse proxy, firewall, persistent disk, production auth, backups and DNS are separate steps. Do not expose the Node loopback port directly.

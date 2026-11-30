@@ -1,3 +1,5 @@
+# Historical v0.3 release notes — superseded for upgrades by [UPGRADE-040.md](UPGRADE-040.md) and [KEY-MANAGER.md](KEY-MANAGER.md)
+
 # BloomCore AI 0.3.0 — consolidated release candidate
 
 ## Installation on existing Windows project
