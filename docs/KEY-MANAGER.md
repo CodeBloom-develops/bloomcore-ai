@@ -1,6 +1,6 @@
 # Application API key manager (0.4.0)
 
-Use the local console at http://127.0.0.1:8017 or your deployed HTTPS console. Enter the administrator ENGINE_API_KEY privately. Anyone can view the console HTML, but all management operations require the administrator key server-side. App keys cannot administer or access provider health. Never share admin/provider/app secrets in public source, mobile apps, browser JS, or screenshots.
+Use the local console at http://127.0.0.1:8017 or your deployed HTTPS console. Sign in with DASHBOARD_PASSWORD, then enter the administrator ENGINE_API_KEY privately. The server withholds the dashboard until login; all management operations still require the administrator key server-side. App keys cannot administer or access provider health. Never share admin/provider/app secrets in public source, mobile apps, browser JS, or screenshots.
 
 Enter a unique application ID of 1–40 lowercase letters, digits, hyphens or underscores; `admin` is reserved. Choose permissions (chat, translation, transcription, speech), and mode. Hosted new keys are cloud-only; local Node allows local, cloud, or both. Click **Get API key for an app**. Show, hide or copy the secret immediately; clearing it does not revoke it. Secret cannot be retrieved again. Click **Manage existing keys** to list IDs and permissions, rotate (old key becomes invalid immediately, same ID and quota), or revoke. In-flight requests are not interrupted. Max 50 keys per installation. The quota is 4 requests/minute and 50/day per app, plus gateway/provider limits, fixed by the current policy; rotation does not reset counters. The counters count API requests, not tokens or money.
 
@@ -26,7 +26,7 @@ const result = await response.json();
 Use local base URL and mode `local` for private offline work. Cloud consent must be handled by the app. Enforce end-user auth and per-user rate limits in the app backend; do not proxy arbitrary requests publicly.
 
 ## Admin endpoints
-- GET /v1/admin/keys — public metadata only
+- GET /v1/admin/keys — redacted metadata, admin only
 - POST /v1/admin/keys — JSON `{id,tasks,modes}`, secret once
 - POST /v1/admin/keys/:id/rotate — secret once
 - DELETE /v1/admin/keys/:id — revoke

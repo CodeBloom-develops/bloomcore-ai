@@ -32,3 +32,9 @@ Initial MVC preview: standard Fetch core, Node/Worker adapters, private dashboar
 - Existing service startup and direct diagnostics; local Windows TTS; Cloudflare compatible streaming adapter.
 - Scoped app keys, persistent SQLite request counters, route disable switch, verification report and staged source audit.
 - Retained existing API paths, profiles and privacy boundary. Live verification, deployment, cost and licence review pending.
+
+## 0.4.1
+- Server-side password-protected console, signed 30-minute session cookie, sign-out, origin validation, shared login attempt cap and fail-closed password configuration.
+- Existing bearer API, registry schema, provider routes and Worker Durable Object unchanged.
+- Password generation/rotation and live console verification scripts; 10 new regression tests.
+- Detailed self-hosting README and Oracle deployment guide; no shared public API or bundled credentials.

@@ -4,6 +4,7 @@ import {runEngine,streamEngine,Monitor} from '../services/engine.ts';
 import {providerTimeout} from '../services/providers.ts';
 import {authenticate} from '../services/access.ts';
 import type {KeyManager} from '../models/key-registry.ts';
+import {consoleResponse} from '../services/console-auth.ts';
 import {dashboard} from '../views/dashboard.ts';
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers});
@@ -12,8 +13,8 @@ async function readBounded(r:Request,max:number){const reader=r.body?.getReader(
 const language=(v:unknown)=>typeof v==='string'&&/^[a-z]{2,3}(-[A-Za-z]{2,8})?$/.test(v);
 export async function handle(r:Request,e:Env,list:Provider[],limit:Limit,local:boolean,monitor=new Monitor(),keys?:KeyManager){try{
  const path=new URL(r.url).pathname;
- if(r.method==='GET'&&path==='/')return new Response(dashboard,{headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
- if(r.method==='GET'&&path==='/health')return reply({status:'ok',version:'0.4.0',runtime:local?'node':'worker'});
+ const page=await consoleResponse(r,e,limit,local,dashboard);if(page)return page;
+ if(r.method==='GET'&&path==='/health')return reply({status:'ok',version:'0.4.1',runtime:local?'node':'worker'});
  const access=await authenticate(r.headers.get('Authorization')||'',e,keys?.lookup);
  if(path==='/v1/admin/keys'||path.startsWith('/v1/admin/keys/')){
   if(!access.admin)throw new Failure(403,'Administrator key required');

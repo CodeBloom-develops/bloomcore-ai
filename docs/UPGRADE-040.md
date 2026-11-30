@@ -32,7 +32,7 @@ npx wrangler deploy --dry-run --env-file "%TEMP%\bloomcore-wrangler.env"
 If these succeed and account is correct, run `npx wrangler deploy --env-file "%TEMP%\bloomcore-wrangler.env"`. Review emitted URL and verify runtime. Do not pass `--secrets-file` unnecessarily. Check secret names in dashboard if configuration fails; never print contents. In CMD:
 
 ```cmd
-set "BLOOM_VERIFY_URL=https://bloomcore-ai.pixelpetalsoftware.workers.dev"
+set "BLOOM_VERIFY_URL=https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev"
 npm run verify:keys
 npm run verify -- cloud --confirm-free
 ```

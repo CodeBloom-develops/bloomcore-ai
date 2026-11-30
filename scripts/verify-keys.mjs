@@ -5,7 +5,7 @@ const admin=e.ENGINE_API_KEY;if(!admin||admin.length<32)throw Error('Missing eng
 async function call(path,key,method='GET',body){return fetch(new URL(path,base),{method,headers:{...(key?{Authorization:'Bearer '+key}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(20000)});}
 function check(name,condition){if(!condition)throw Error(name+' FAILED (check quota, server version, or authentication)');console.log('PASS '+name);passed++;}
 try{
- const health=await(await call('/health')).json();check('Version 0.4.0',health.version==='0.4.0');
+ const health=await(await call('/health')).json();check('Version 0.4.1',health.version==='0.4.1');
  check('Unauthenticated key management rejected',(await call('/v1/admin/keys')).status===401);
  const r=await call('/v1/admin/keys',admin,'POST',{id,tasks:['chat'],modes:[health.runtime==='worker'?'cloud':'local']});created=r.status===201;check('Create temporary key',created);const d=await r.json();check('One-time secret format',/^bc_[a-f0-9]{64}$/.test(d.key));
  const rows=await(await call('/v1/admin/keys',admin)).json();check('Redacted key listing',rows.data?.some(x=>x.id===id&&!('hash' in x)&&!('key' in x))&&!JSON.stringify(rows).includes(d.key));

@@ -1,4 +1,4 @@
-// BloomCore AI v0.4.0 live verification. Run from the project directory.
+// BloomCore AI v0.4.1 live verification. Run from the project directory.
 import {spawnSync} from 'node:child_process';
 import {existsSync,readFileSync,mkdtempSync,rmSync,mkdirSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -39,7 +39,7 @@ async function translate(mode,route,source,target,text){const d=await json(await
 function audio(){const flag=args.indexOf('--audio');if(flag>=0){const f=args[flag+1];if(!f||!existsSync(f))throw Error('Audio file not found');return readFileSync(f)}if(generatedAudio)return generatedAudio;if(process.platform!=='win32')throw Error('Supply --audio path-to-wav');temp=mkdtempSync(join(tmpdir(),'bloomcore-verify-'));const file=join(temp,'sample.wav');const p=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',"Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SetOutputToWaveFile($env:BLOOM_TEST_WAV); $s.Speak('Hello, this is a test of BloomCore AI.'); $s.Dispose()"],{env:{...process.env,BLOOM_TEST_WAV:file},windowsHide:true,timeout:30000});requireOk(p.status===0&&existsSync(file),'Windows speech sample unavailable; use --audio path-to-wav');return generatedAudio=readFileSync(file)}
 async function transcribe(mode,route){const bytes=audio();requireOk(bytes.length<=5*1024*1024&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WAVE','Use WAV under 5 MB');const d=await json(await call(`/v1/audio/transcriptions?mode=${mode}&route=${route}&profile=fast`,{route,raw:bytes,timeout:610000}));requireOk(d.provider===route&&d.text?.trim(),'No transcript or unexpected provider');return `${d.model}; transcript: ${d.text}`;}
 try{
- await test('Engine health',async()=>{const d=await json(await call('/health',{auth:false}));requireOk(d.status==='ok'&&d.version==='0.4.0'&&['node','worker'].includes(d.runtime),'Unexpected engine version or runtime');return d.version});
+ await test('Engine health',async()=>{const d=await json(await call('/health',{auth:false}));requireOk(d.status==='ok'&&d.version==='0.4.1'&&['node','worker'].includes(d.runtime),'Unexpected engine version or runtime');return d.version});
  if(results.at(-1).status!=='PASS')throw Error('Engine not ready; check port 8017.');
  await test('Reject unauthenticated API',async()=>{const r=await call('/v1/models',{auth:false});requireOk(r.status===401,`Expected 401, got ${r.status}`);return '401'});
  await test('Authenticated route registry',async()=>{const d=await json(await call('/v1/models'));requireOk(Array.isArray(d.data)&&d.data.length,'No routes');registry=d.data;return `${registry.length} configured routes`});
